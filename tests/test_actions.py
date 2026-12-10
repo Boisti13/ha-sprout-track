@@ -499,6 +499,10 @@ def test_translations_cover_everything() -> None:
         for platform, entities in strings["entity"].items():
             for name, texts in entities.items():
                 for attr, attr_texts in (texts.get("state_attributes") or {}).items():
+                    if attr not in ATTRIBUTE_OPTIONS:
+                        # A free value (minutes, a time): a name only
+                        assert set(attr_texts) == {"name"}, (platform, name, attr)
+                        continue
                     options = set(ATTRIBUTE_OPTIONS[attr].values())
                     assert set(attr_texts["state"]) == options, (platform, name, attr)
 
@@ -515,3 +519,119 @@ def test_brand_icons() -> None:
         data = (brand / name).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         assert struct.unpack(">II", data[16:24]) == (size, size)
+
+
+async def test_undo_last(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: Any,
+) -> None:
+    """Undo deletes the last entry logged from Home Assistant, once, within the hour."""
+    device = _device_id(hass, loaded, BABY_1)
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "undo_last", {"device_id": device})
+    assert err.value.translation_key == "nothing_to_undo"
+
+    mock_api(aioclient_mock, created={"id": "diaper-9", "activityType": "diaper"})
+    aioclient_mock.delete(
+        f"{API}/babies/{BABY_1}/activities/diaper-9",
+        json={"success": True, "data": {"id": "diaper-9", "activityType": "diaper"}},
+    )
+    await _call(hass, "log_diaper", {"device_id": device, "diaper_type": "wet"})
+    response = await _call(hass, "undo_last", {"device_id": device}, return_response=True)
+    assert response["id"] == "diaper-9"
+    deletes = [
+        (str(url), dict(url.query))
+        for method, url, *_ in aioclient_mock.mock_calls
+        if method == "DELETE"
+    ]
+    assert deletes == [
+        (f"{API}/babies/{BABY_1}/activities/diaper-9?type=diaper", {"type": "diaper"})
+    ]
+
+    # Only once
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, "undo_last", {"device_id": device})
+
+    # Not after an hour
+    await _call(hass, "log_diaper", {"device_id": device, "diaper_type": "wet"})
+    freezer.tick(3601)
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, "undo_last", {"device_id": device})
+
+
+async def test_undo_after_timer_actions(
+    hass: HomeAssistant, loaded: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A started sleep can be undone; ending it or a breastfeeding timer leaves nothing."""
+    device = _device_id(hass, loaded, BABY_2)
+    mock_api(aioclient_mock, created={"id": "sleep-1", "activityType": "sleep"})
+    aioclient_mock.delete(
+        f"{API}/babies/{BABY_2}/activities/sleep-1",
+        json={"success": True, "data": {"id": "sleep-1", "activityType": "sleep"}},
+    )
+    await _call(hass, "start_sleep", {"device_id": device})
+    assert (await _call(hass, "undo_last", {"device_id": device}, return_response=True))[
+        "id"
+    ] == "sleep-1"
+
+    for service, data in (
+        ("end_sleep", {}),
+        ("breastfeeding", {"action": "start", "side": "left"}),
+    ):
+        await _call(hass, "log_diaper", {"device_id": device, "diaper_type": "wet"})
+        await _call(hass, service, {"device_id": device, **data})
+        with pytest.raises(ServiceValidationError) as err:
+            await _call(hass, "undo_last", {"device_id": device})
+        assert err.value.translation_key == "nothing_to_undo", service
+
+
+async def test_undo_button(
+    hass: HomeAssistant, loaded: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The undo button deletes what its baby's last button press logged."""
+    mock_api(aioclient_mock, created={"id": "diaper-3", "activityType": "diaper"})
+    aioclient_mock.delete(
+        f"{API}/babies/{BABY_1}/activities/diaper-3",
+        json={"success": True, "data": {"id": "diaper-3", "activityType": "diaper"}},
+    )
+    for button in ("button.emma_log_dirty_diaper", "button.emma_undo_last_entry"):
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+    assert [m for m, *_ in aioclient_mock.mock_calls if m in ("POST", "DELETE")] == [
+        "POST",
+        "DELETE",
+    ]
+    # Mia's undo has nothing of her own to undo
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": "button.mia_undo_last_entry"}, blocking=True
+        )
+
+
+async def test_delete_activity(
+    hass: HomeAssistant, loaded: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Any activity can be deleted by ID; a gone one is the caller's mistake."""
+    device = _device_id(hass, loaded, BABY_1)
+    aioclient_mock.delete(
+        f"{API}/babies/{BABY_1}/activities/m-1",
+        json={"success": True, "data": {"id": "m-1", "activityType": "measurement"}},
+    )
+    response = await _call(
+        hass,
+        "delete_activity",
+        {"device_id": device, "activity_id": "m-1", "activity_type": "Measurement"},
+        return_response=True,
+    )
+    assert response["activityType"] == "measurement"
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.delete(
+        f"{API}/babies/{BABY_1}/activities/gone",
+        status=404,
+        json=api_error("ACTIVITY_NOT_FOUND", "Activity not found"),
+    )
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "delete_activity", {"device_id": device, "activity_id": "gone"})
+    assert err.value.translation_placeholders["code"] == "ACTIVITY_NOT_FOUND"

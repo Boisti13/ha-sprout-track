@@ -1,0 +1,18 @@
+name: Feature request
+description: A sensor, button or action you'd like to have
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you'd like
+      description: What it should show or do, and what you'd use it for.
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Sprout Track API
+      description: >
+        If you know it: which part of Sprout Track's hooks API has the data
+        (the integration can only use what that API offers).

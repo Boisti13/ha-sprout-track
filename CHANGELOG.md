@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.7.0 — 2026-12-10
+
+### Added
+
+- **Time on each side** on `binary_sensor.<baby>_breastfeeding`:
+  attributes `left_minutes` and `right_minutes` while a breastfeeding
+  timer runs (from Sprout Track's `leftDuration` / `rightDuration`).
+- README: a per-day history card for the *today* sensors (daily max).
+- **Undo last entry**: button `button.<baby>_undo_last_entry` and action
+  `sprout_track.undo_last` delete in Sprout Track the last entry logged
+  from Home Assistant for the baby (diaper, feed, dose, bath, measurement,
+  a started sleep or pump), within an hour and once. For wrong presses of
+  a physical button.
+- **Action `sprout_track.delete_activity`**: deletes any activity by its
+  ID (the `id` a logging action returns), optionally with its type.
+
+### Changed
+
+- Installation now names Home Assistant's built-in Marketplace (HACS on
+  versions before 2026.11).
+
+### Under the hood
+
+- The HTTP client closes every response with `async with`, also when
+  reading it fails.
+- Issue forms for bug reports (asking for the diagnostics file) and
+  feature requests; Dependabot keeps the GitHub Actions current.
+- Release workflow (`gh workflow run release.yml -f version=X.Y.Z`): checks
+  the manifest's version against the tag and takes the release notes from
+  this file (`scripts/release_notes.py`). A test checks that the
+  manifest's version has its section here.
+
 ## v0.6.1 — 2026-11-22
 
 ### Fixed

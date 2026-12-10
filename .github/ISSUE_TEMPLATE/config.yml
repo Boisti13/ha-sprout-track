@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sprout Track itself
+    url: https://github.com/Oak-and-Sprout/sprout-track/issues
+    about: Problems with the Sprout Track app or its API, not with this integration

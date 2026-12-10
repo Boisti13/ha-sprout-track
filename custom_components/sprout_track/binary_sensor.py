@@ -57,7 +57,16 @@ def _breastfeeding_attrs(baby: BabyData) -> dict[str, Any]:
         "side": attribute_value("side", feed.get("activeSide")),
         "paused": feed.get("isPaused"),
         "started": feed.get("sessionStartTime"),
+        # Time on each side so far, whole minutes (the API counts seconds)
+        "left_minutes": _minutes(feed.get("leftDuration")),
+        "right_minutes": _minutes(feed.get("rightDuration")),
     }
+
+
+def _minutes(seconds: Any) -> int | None:
+    if not isinstance(seconds, int | float) or isinstance(seconds, bool):
+        return None
+    return int(seconds // 60)
 
 
 BINARY_SENSORS: tuple[SproutTrackBinarySensorDescription, ...] = (

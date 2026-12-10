@@ -61,7 +61,7 @@ async def test_devices(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     entities = er.async_entries_for_device(er.async_get(hass), emma.id)
     # 26 sensors, 5 binary sensors, 10 buttons, *last given* for Paracetamol
     # and Vitamin D (no *next dose*: no minimum gap in the fixture)
-    assert len(entities) == 26 + 5 + 10 + 2
+    assert len(entities) == 26 + 5 + 11 + 2
     assert all(e.unique_id.startswith(f"{BABY_1}_") for e in entities)
 
 
@@ -141,6 +141,8 @@ async def test_asleep_and_timers(
         "sessionStartTime": "2026-11-12T19:02:00.000Z",
         "activeSide": "LEFT",
         "isPaused": False,
+        "leftDuration": 500,
+        "rightDuration": 0,
     }
     mock_api(aioclient_mock, status_1=status)
     await _poll(hass)
@@ -154,7 +156,10 @@ async def test_asleep_and_timers(
     assert _state(hass, "binary_sensor.emma_pumping") == "on"
     assert _state(hass, "sensor.emma_last_pump") == "2026-11-12T19:01:00+00:00"
     assert _state(hass, "binary_sensor.emma_breastfeeding") == "on"
-    assert hass.states.get("binary_sensor.emma_breastfeeding").attributes["side"] == "left"
+    feeding = hass.states.get("binary_sensor.emma_breastfeeding").attributes
+    assert feeding["side"] == "left"
+    assert feeding["left_minutes"] == 8
+    assert feeding["right_minutes"] == 0
 
     # A sleep type this version does not know still counts as asleep
     last["sleep"]["type"] = None

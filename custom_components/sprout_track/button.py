@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import SproutTrackConfigEntry, SproutTrackCoordinator
 from .entity import SproutTrackEntity, add_entities_per_baby
-from .services import async_log_activity, async_start_sleep, is_sleep_start
+from .services import async_log_activity, async_start_sleep, async_undo_last, is_sleep_start
 
 # One press, one request; let presses queue instead of racing each other.
 PARALLEL_UPDATES = 1
@@ -22,7 +22,8 @@ PARALLEL_UPDATES = 1
 class SproutTrackButtonDescription(ButtonEntityDescription):
     """A button and the activity it logs."""
 
-    payload: dict[str, Any]
+    # What to log; None for the undo button
+    payload: dict[str, Any] | None
 
 
 BUTTONS: tuple[SproutTrackButtonDescription, ...] = (
@@ -77,6 +78,12 @@ BUTTONS: tuple[SproutTrackButtonDescription, ...] = (
         translation_key="end_breastfeeding",
         payload={"type": "feed", "feedType": "BREAST", "action": "end"},
     ),
+    # Deletes the last entry logged from Home Assistant (within the hour)
+    SproutTrackButtonDescription(
+        key="undo_last",
+        translation_key="undo_last",
+        payload=None,
+    ),
 )
 
 
@@ -109,7 +116,10 @@ class SproutTrackButton(SproutTrackEntity, ButtonEntity):
         self.entity_description = description
 
     async def async_press(self) -> None:
-        """Log the activity."""
+        """Log the activity (or undo the last one)."""
+        if self.entity_description.payload is None:
+            await async_undo_last(self.coordinator, self.baby_id)
+            return
         payload = dict(self.entity_description.payload)
         if is_sleep_start(payload):
             payload.pop("type")

@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/Boisti13/ha-sprout-track?include_prereleases)](https://github.com/Boisti13/ha-sprout-track/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Validate](https://github.com/Boisti13/ha-sprout-track/actions/workflows/validate.yml/badge.svg)](https://github.com/Boisti13/ha-sprout-track/actions/workflows/validate.yml)
-[![HACS: custom](https://img.shields.io/badge/HACS-custom-41BDF5.svg)](https://hacs.xyz)
+[![Marketplace: custom repository](https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5.svg)](#installation)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-18BCF2)
 
 A Home Assistant integration for
@@ -47,16 +47,18 @@ project and not part of Sprout Track.
 ## Installation
 
 You need Sprout Track 1.6 or newer (the version with *Settings → Admin →
-Integrations*) and [HACS](https://hacs.xyz).
+Integrations*) and Home Assistant's **Marketplace** (built in since
+Home Assistant 2026.11; on older versions the HACS add-on, which works the
+same way).
 
 | Step | Where | What |
 |---|---|---|
 | 1 | Sprout Track → Settings → Admin → Integrations | Create an API key with the scopes **read** and **write** (read alone gives sensors without buttons and actions). Copy it: it is shown once. |
-| 2 | HACS → ⋮ → Custom repositories | Add `https://github.com/Boisti13/ha-sprout-track`, type *Integration*. |
-| 3 | HACS | Search *Sprout Track*, download, restart Home Assistant. |
+| 2 | Marketplace (or HACS) → custom repositories | Add `https://github.com/Boisti13/ha-sprout-track`, type *Integration*. |
+| 3 | Marketplace (or HACS) | Search *Sprout Track*, download, restart Home Assistant. New releases then show up as updates there. |
 | 4 | Settings → Devices & services → Add integration | Pick *Sprout Track*, enter the address (for example `http://192.168.1.50:3000`) and the key. |
 
-Without HACS: copy `custom_components/sprout_track` into your
+Without the Marketplace: copy `custom_components/sprout_track` into your
 `config/custom_components` folder and restart.
 
 **Address:** Sprout Track accepts plain `http://` only for private IP
@@ -129,7 +131,7 @@ is one feed.
 | Sleeping | a sleep is running | `sleep_type` |
 | Feed overdue | the last feed is longer ago than the baby's feed warning time | `warning_after` |
 | Diaper overdue | same for diapers | `warning_after` |
-| Breastfeeding | a breastfeeding timer is running | `side`, `paused`, `started` |
+| Breastfeeding | a breastfeeding timer is running | `side`, `paused`, `started`, `left_minutes`, `right_minutes` (time on each side so far) |
 | Pumping | a pump timer is running | |
 | *Name* dose allowed | per medicine with a minimum gap: the gap since its last dose has passed (or it wasn't given lately); turns on at that moment, without waiting for an update | `allowed_from` while off |
 
@@ -147,9 +149,17 @@ the UI. A custom bath type stays as it was typed.
 | End sleep | the end of the running sleep |
 | Start breastfeeding left / right | starts the breastfeeding timer on that side (refused while one runs) |
 | Switch breastfeeding side / End breastfeeding | switches sides of, or ends, the running timer |
+| Undo last entry | deletes the last entry logged from Home Assistant for this baby (see below) |
 
 The breastfeeding timer is the one in the Sprout Track app: started here,
 it runs there too, and the other way round. Ending it logs the feed.
+
+**Undo** (button *Undo last entry*, action `sprout_track.undo_last`)
+deletes in Sprout Track the last entry a button or action logged for the
+baby: a diaper, feed, dose, bath, measurement, or a sleep just started.
+Only within an hour of logging it, and only once; ending a sleep and the
+breastfeeding timer can't be undone this way (fix those in the app).
+Entries made in the app are never touched.
 
 Entities you don't need can be disabled in Home Assistant as usual.
 
@@ -172,6 +182,8 @@ returns what Sprout Track created if you ask for the response.
 | `sprout_track.log_supplement` | `supplement`, `amount`, `unit`, `notes` |
 | `sprout_track.log_bath` | `bath_type` (full_bath, sponge_bath, wipe_down, or your own text), `soap_used`, `shampoo_used` (Sprout Track assumes yes for both if left out), `notes` |
 | `sprout_track.log_measurement` | `measurement_type` (weight, height, head_circumference, temperature), `value`, `unit` (e.g. KG, LB, CM, IN, C, F) |
+| `sprout_track.undo_last` | none: deletes the last entry logged from Home Assistant for the baby, within the hour |
+| `sprout_track.delete_activity` | `activity_id` (the `id` a logging action returned), `activity_type` (optional: feed, diaper, sleep, …) |
 | `sprout_track.log_activity` | `data`: any body the [API](https://github.com/Oak-and-Sprout/sprout-track/blob/main/documentation/Admin-Documentation/webhook-api.md) accepts (feed, bath, note, pump, measurement, food, play, ...) |
 
 ## Examples
@@ -267,6 +279,22 @@ automation:
             {{ relative_time(states('sensor.emma_last_feed') | as_datetime) }} ago.
 ```
 
+Per-day history of the *today* sensors: they count up through the day and
+start again at midnight, so each day's **max** is that day's total.
+
+```yaml
+type: statistics-graph
+title: Feeds and diapers per day
+chart_type: bar
+period: day
+days_to_show: 14
+stat_types: [max]
+entities:
+  - sensor.emma_feeds_today
+  - sensor.emma_wet_diapers_today
+  - sensor.emma_dirty_diapers_today
+```
+
 ## Good to know
 
 - **Updates** come every 60 seconds (changeable under *Configure*), and at
@@ -286,6 +314,8 @@ automation:
   ([Oak-and-Sprout/sprout-track#298](https://github.com/Oak-and-Sprout/sprout-track/issues/298));
   until then only *last given* appears, and *Settings → Repairs* says so.
   The notice goes away by itself once the server sends the field.
+- **Undo** remembers the last entry per baby only while Home Assistant
+  runs; after a restart there is nothing to undo.
 - **Removing a baby:** a baby Sprout Track no longer lists (made
   inactive, deleted) goes unavailable and loses its device in Home
   Assistant after 24 hours. The wait keeps entity IDs, names and history
@@ -317,6 +347,8 @@ custom_components/sprout_track/
   services.yaml  icons.json  translations/
   brand/            the integration's icon (source: assets/icon.svg)
 tests/              pytest, with recorded API answers in fixtures/
+scripts/            release_notes.py: a version's CHANGELOG section
+.github/            checks, the release workflow, issue forms
 ```
 
 ## Development
@@ -337,7 +369,8 @@ Tested with Sprout Track 1.6.8 and Home Assistant 2026.10; the GitHub
 checks also run the tests on Home Assistant 2025.8.0, the oldest version
 it supports. Work happens on
 `dev`, releases are tagged on `main`; see [CHANGELOG.md](CHANGELOG.md).
-Issues and pull requests are welcome.
+Issues and pull requests are welcome; a bug report with the diagnostics
+file helps most.
 
 ## License
 

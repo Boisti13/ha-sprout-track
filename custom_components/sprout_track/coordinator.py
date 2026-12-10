@@ -41,6 +41,7 @@ from .const import (
     FEED_LIMIT,
     MEASUREMENT_INTERVAL,
     REMOVE_AFTER,
+    UNDO_WINDOW,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -215,6 +216,28 @@ def newest_dirty_diaper(
     return cached if known and known < covered_from else None
 
 
+@dataclass(frozen=True)
+class LoggedActivity:
+    """An entry logged from Home Assistant, kept so it can be undone."""
+
+    activity_type: str
+    activity_id: str
+    logged_at: datetime
+
+
+# Started timers that are entries of their own (deleting one undoes the
+# start). A breastfeed's start answers with its timer session instead, and
+# ending, switching, pausing or resuming changes an entry that already ran.
+_UNDOABLE_STARTS = ("sleep", "pump")
+
+
+def _undoable(payload: dict[str, Any]) -> bool:
+    action = payload.get("action")
+    if action in (None, "log"):
+        return True
+    return action == "start" and payload.get("type") in _UNDOABLE_STARTS
+
+
 def dose_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the file the doses of a config entry are saved in."""
     return Store(hass, DOSE_STORE_VERSION, f"{DOMAIN}.{entry_id}.doses")
@@ -261,6 +284,8 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
         self._diaper_marks: dict[str, Any] = {}
         # Babies Sprout Track stopped listing, and since when (see REMOVE_AFTER)
         self.missing_since: dict[str, datetime] = {}
+        # The last entry logged from Home Assistant per baby (for undo)
+        self._last_logged: dict[str, LoggedActivity] = {}
         self._store = dose_store(hass, entry.entry_id)
 
     async def _async_setup(self) -> None:
@@ -515,6 +540,37 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+    def remember_logged(
+        self, baby_id: str, payload: dict[str, Any], result: dict[str, Any]
+    ) -> None:
+        """Note what was just logged, so it can be undone.
+
+        Starting a sleep or pump counts: undoing it deletes the running
+        entry. Other timer actions (breastfeeding, ending a sleep) leave
+        nothing to undo.
+        """
+        activity_id = result.get("id")
+        activity_type = result.get("activityType") or payload.get("type")
+        if not _undoable(payload) or not activity_id or not activity_type:
+            self._last_logged.pop(baby_id, None)
+            return
+        self._last_logged[baby_id] = LoggedActivity(
+            str(activity_type), str(activity_id), dt_util.utcnow()
+        )
+
+    def last_logged(self, baby_id: str) -> LoggedActivity | None:
+        """Return the entry an undo would delete, if it is recent enough."""
+        logged = self._last_logged.get(baby_id)
+        if logged is None or dt_util.utcnow() - logged.logged_at > UNDO_WINDOW:
+            return None
+        return logged
+
+    def forget_logged(self, baby_id: str, activity_id: str) -> None:
+        """Forget the entry once it is deleted (an undo deletes only one)."""
+        logged = self._last_logged.get(baby_id)
+        if logged is not None and logged.activity_id == activity_id:
+            del self._last_logged[baby_id]
 
     def invalidate_measurements(self) -> None:
         """Fetch the measurements again on the next update."""

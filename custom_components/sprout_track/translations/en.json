@@ -173,7 +173,9 @@
       "breastfeeding": {
         "name": "Breastfeeding",
         "state_attributes": {
-          "side": { "name": "Side", "state": { "left": "Left", "right": "Right" } }
+          "side": { "name": "Side", "state": { "left": "Left", "right": "Right" } },
+          "left_minutes": { "name": "Left side (min)" },
+          "right_minutes": { "name": "Right side (min)" }
         }
       },
       "pumping": { "name": "Pumping" },
@@ -190,10 +192,14 @@
       "start_breastfeeding_left": { "name": "Start breastfeeding left" },
       "start_breastfeeding_right": { "name": "Start breastfeeding right" },
       "switch_breastfeeding_side": { "name": "Switch breastfeeding side" },
-      "end_breastfeeding": { "name": "End breastfeeding" }
+      "end_breastfeeding": { "name": "End breastfeeding" },
+      "undo_last": { "name": "Undo last entry" }
     }
   },
   "selector": {
+    "activity_type": {
+      "options": { "feed": "Feed", "diaper": "Diaper", "sleep": "Sleep", "note": "Note", "pump": "Pump", "play": "Play", "bath": "Bath", "measurement": "Measurement", "medicine": "Medicine", "supplement": "Supplement", "food": "Food" }
+    },
     "diaper_type": {
       "options": { "wet": "Wet", "dirty": "Dirty", "both": "Wet and dirty", "dry": "Dry" }
     },
@@ -332,6 +338,22 @@
         "caretaker": { "name": "Caretaker", "description": "Name of a caretaker as set up in Sprout Track." }
       }
     },
+    "undo_last": {
+      "name": "Undo last entry",
+      "description": "Deletes the last entry logged from Home Assistant for the baby (a diaper, feed, dose, started sleep, ...), if it was logged within the last hour.",
+      "fields": {
+        "device_id": { "name": "Baby", "description": "Can be left out while only one baby is set up." }
+      }
+    },
+    "delete_activity": {
+      "name": "Delete activity",
+      "description": "Deletes one activity in Sprout Track by its ID (the id an action's response gives).",
+      "fields": {
+        "device_id": { "name": "Baby", "description": "Can be left out while only one baby is set up." },
+        "activity_id": { "name": "Activity ID", "description": "The activity's ID in Sprout Track." },
+        "activity_type": { "name": "Activity type", "description": "Saves Sprout Track looking up what kind of activity it is." }
+      }
+    },
     "log_activity": {
       "name": "Log activity",
       "description": "Logs any activity the Sprout Track API accepts (feed, bath, note, pump, measurement, food, play, ...) from a raw payload.",
@@ -449,7 +471,8 @@
     "amount_required": { "message": "{name} has no typical dose in Sprout Track. Give an amount." },
     "side_required": { "message": "Give a side (left or right) to start breastfeeding." },
     "feed_field_mismatch": { "message": "{field} does not apply to a {feed_type} feed." },
-    "unit_required": { "message": "Give the unit (for example ML or OZ) with the amount." }
+    "unit_required": { "message": "Give the unit (for example ML or OZ) with the amount." },
+    "nothing_to_undo": { "message": "Nothing to undo for {name}: no entry was logged from Home Assistant in the last hour, or it was already undone." }
   },
   "issues": {
     "no_dose_min_time": {
