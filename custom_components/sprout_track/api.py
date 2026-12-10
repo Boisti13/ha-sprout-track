@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 
@@ -154,4 +155,16 @@ class SproutTrackClient:
     async def create_activity(self, baby_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Log an activity; return what the API created."""
         data, _ = await self._request("POST", f"/babies/{baby_id}/activities", json=payload)
+        return data or {}
+
+    async def delete_activity(
+        self, baby_id: str, activity_id: str, activity_type: str | None = None
+    ) -> dict[str, Any]:
+        """Delete one activity; the type saves the server looking for it."""
+        params = {"type": activity_type} if activity_type else None
+        data, _ = await self._request(
+            "DELETE",
+            f"/babies/{baby_id}/activities/{quote(activity_id, safe='')}",
+            params=params,
+        )
         return data or {}

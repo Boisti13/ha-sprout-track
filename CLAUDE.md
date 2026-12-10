@@ -1,6 +1,7 @@
 # Working on this repository
 
-Home Assistant custom integration (HACS) for
+Home Assistant custom integration (installed through Home Assistant's
+Marketplace, HACS before 2026.11; `hacs.json` still describes it) for
 [Sprout Track](https://github.com/Oak-and-Sprout/sprout-track), a
 self-hosted baby tracker. It talks to Sprout Track's hooks API
 (`/api/hooks/v1`, documented upstream in
@@ -80,6 +81,6 @@ owner's setup.
   `gh workflow run release.yml -f version=X.Y.Z`, which checks the
   manifest's version against the tag and takes the notes from
   `CHANGELOG.md` (`scripts/release_notes.py`).
-  HACS installs from releases once one exists.
+  The Marketplace (and HACS) installs from releases.
 - README and CHANGELOG follow the owner's house style; update both with
   every user-visible change.

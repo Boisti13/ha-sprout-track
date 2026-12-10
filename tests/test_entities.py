@@ -61,7 +61,7 @@ async def test_devices(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     entities = er.async_entries_for_device(er.async_get(hass), emma.id)
     # 26 sensors, 5 binary sensors, 10 buttons, *last given* for Paracetamol
     # and Vitamin D (no *next dose*: no minimum gap in the fixture)
-    assert len(entities) == 26 + 5 + 10 + 2
+    assert len(entities) == 26 + 5 + 11 + 2
     assert all(e.unique_id.startswith(f"{BABY_1}_") for e in entities)
 
 

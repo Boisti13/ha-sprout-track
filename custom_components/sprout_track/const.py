@@ -61,3 +61,21 @@ ATTRIBUTE_VALUES = {
 }
 
 MANUFACTURER = "Sprout Track"
+
+# Undo: the last entry logged from Home Assistant (per baby) can be deleted
+# again within this time; later, a stray press of an undo button does nothing.
+UNDO_WINDOW = timedelta(hours=1)
+# Every activity type the API knows (for deleting one by its ID)
+ACTIVITY_TYPES = (
+    "feed",
+    "diaper",
+    "sleep",
+    "note",
+    "pump",
+    "play",
+    "bath",
+    "measurement",
+    "medicine",
+    "supplement",
+    "food",
+)

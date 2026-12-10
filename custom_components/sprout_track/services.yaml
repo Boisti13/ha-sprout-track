@@ -222,6 +222,23 @@ log_measurement:
     time: *time
     caretaker: *caretaker
 
+undo_last:
+  fields:
+    device_id: *baby
+
+delete_activity:
+  fields:
+    device_id: *baby
+    activity_id:
+      required: true
+      selector:
+        text:
+    activity_type:
+      selector:
+        select:
+          translation_key: activity_type
+          options: [feed, diaper, sleep, note, pump, play, bath, measurement, medicine, supplement, food]
+
 log_activity:
   fields:
     device_id: *baby

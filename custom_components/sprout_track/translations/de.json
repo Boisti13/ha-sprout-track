@@ -258,10 +258,14 @@
       "start_breastfeeding_left": { "name": "Stillen links starten" },
       "start_breastfeeding_right": { "name": "Stillen rechts starten" },
       "switch_breastfeeding_side": { "name": "Stillseite wechseln" },
-      "end_breastfeeding": { "name": "Stillen beenden" }
+      "end_breastfeeding": { "name": "Stillen beenden" },
+      "undo_last": { "name": "Letzten Eintrag rückgängig machen" }
     }
   },
   "selector": {
+    "activity_type": {
+      "options": { "feed": "Mahlzeit", "diaper": "Windel", "sleep": "Schlaf", "note": "Notiz", "pump": "Abpumpen", "play": "Spielen", "bath": "Bad", "measurement": "Messung", "medicine": "Medikament", "supplement": "Nahrungsergänzung", "food": "Beikost" }
+    },
     "diaper_type": {
       "options": {
         "wet": "Nass",
@@ -547,6 +551,22 @@
         }
       }
     },
+    "undo_last": {
+      "name": "Letzten Eintrag rückgängig machen",
+      "description": "Löscht den letzten Eintrag, der für das Baby aus Home Assistant kam (Windel, Mahlzeit, Dosis, begonnener Schlaf, ...), wenn er in der letzten Stunde eingetragen wurde.",
+      "fields": {
+        "device_id": { "name": "Baby", "description": "Kann entfallen, solange nur ein Baby eingerichtet ist." }
+      }
+    },
+    "delete_activity": {
+      "name": "Aktivität löschen",
+      "description": "Löscht eine Aktivität in Sprout Track anhand ihrer ID (die id aus der Antwort einer Aktion).",
+      "fields": {
+        "device_id": { "name": "Baby", "description": "Kann entfallen, solange nur ein Baby eingerichtet ist." },
+        "activity_id": { "name": "Aktivitäts-ID", "description": "Die ID der Aktivität in Sprout Track." },
+        "activity_type": { "name": "Art der Aktivität", "description": "Erspart Sprout Track das Nachschlagen, um welche Art es sich handelt." }
+      }
+    },
     "log_activity": {
       "name": "Aktivität eintragen",
       "description": "Trägt jede Aktivität ein, die Sprout Tracks API annimmt (Mahlzeit, Bad, Notiz, Abpumpen, Messung, Beikost, Spielen, ...), aus einer Roh-Nutzlast.",
@@ -692,7 +712,8 @@
     "feed_field_mismatch": {
       "message": "{field} passt nicht zu einer Mahlzeit der Art {feed_type}."
     },
-    "unit_required": { "message": "Zur Menge die Einheit angeben (zum Beispiel ML oder OZ)." }
+    "unit_required": { "message": "Zur Menge die Einheit angeben (zum Beispiel ML oder OZ)." },
+    "nothing_to_undo": { "message": "Für {name} gibt es nichts rückgängig zu machen: In der letzten Stunde kam kein Eintrag aus Home Assistant, oder er wurde schon rückgängig gemacht." }
   },
   "issues": {
     "no_dose_min_time": {

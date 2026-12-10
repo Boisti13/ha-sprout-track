@@ -42,6 +42,7 @@ def mock_api(
     measurements_1: dict[str, Any] | None = None,
     reference: dict[str, Any] | None = None,
     activities: dict[str, dict[str, Any]] | None = None,
+    created: dict[str, Any] | None = None,
 ) -> None:
     """Answer every read endpoint for the two sample babies."""
     mock.clear_requests()
@@ -69,7 +70,7 @@ def mock_api(
         mock.get(f"{API}/babies/{baby}/reference", json=reference or load("reference"))
         mock.post(
             f"{API}/babies/{baby}/activities",
-            json={"success": True, "data": {"id": "new-1", "activityType": "x"}},
+            json={"success": True, "data": created or {"id": "new-1", "activityType": "x"}},
         )
 
 

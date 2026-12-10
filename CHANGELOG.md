@@ -8,6 +8,18 @@
   attributes `left_minutes` and `right_minutes` while a breastfeeding
   timer runs (from Sprout Track's `leftDuration` / `rightDuration`).
 - README: a per-day history card for the *today* sensors (daily max).
+- **Undo last entry**: button `button.<baby>_undo_last_entry` and action
+  `sprout_track.undo_last` delete in Sprout Track the last entry logged
+  from Home Assistant for the baby (diaper, feed, dose, bath, measurement,
+  a started sleep or pump), within an hour and once. For wrong presses of
+  a physical button.
+- **Action `sprout_track.delete_activity`**: deletes any activity by its
+  ID (the `id` a logging action returns), optionally with its type.
+
+### Changed
+
+- Installation now names Home Assistant's built-in Marketplace (HACS on
+  versions before 2026.11).
 
 ### Under the hood
 

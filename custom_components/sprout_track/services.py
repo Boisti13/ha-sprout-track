@@ -21,7 +21,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .api import SproutTrackApiError, SproutTrackError
-from .const import DOMAIN
+from .const import ACTIVITY_TYPES, DOMAIN
 from .coordinator import SproutTrackConfigEntry, SproutTrackCoordinator
 
 SERVICE_LOG_DIAPER = "log_diaper"
@@ -35,6 +35,8 @@ SERVICE_LOG_FEED = "log_feed"
 SERVICE_BREASTFEEDING = "breastfeeding"
 SERVICE_LOG_BATH = "log_bath"
 SERVICE_LOG_MEASUREMENT = "log_measurement"
+SERVICE_UNDO_LAST = "undo_last"
+SERVICE_DELETE_ACTIVITY = "delete_activity"
 
 ATTR_TIME = "time"
 ATTR_CARETAKER = "caretaker"
@@ -62,6 +64,8 @@ ATTR_SOAP_USED = "soap_used"
 ATTR_SHAMPOO_USED = "shampoo_used"
 ATTR_MEASUREMENT_TYPE = "measurement_type"
 ATTR_VALUE = "value"
+ATTR_ACTIVITY_ID = "activity_id"
+ATTR_ACTIVITY_TYPE = "activity_type"
 
 DIAPER_TYPES = ["wet", "dirty", "both", "dry"]
 DIAPER_CONDITIONS = ["normal", "loose", "firm", "other"]
@@ -95,6 +99,16 @@ _COMMON = {
 def _lower_in(options: list[str]) -> vol.All:
     return vol.All(cv.string, vol.Lower, vol.In(options))
 
+
+UNDO_LAST_SCHEMA = vol.Schema({vol.Optional(ATTR_DEVICE_ID): cv.string})
+
+DELETE_ACTIVITY_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DEVICE_ID): cv.string,
+        vol.Required(ATTR_ACTIVITY_ID): cv.string,
+        vol.Optional(ATTR_ACTIVITY_TYPE): _lower_in(list(ACTIVITY_TYPES)),
+    }
+)
 
 LOG_DIAPER_SCHEMA = vol.Schema(
     {
@@ -264,12 +278,48 @@ async def async_log_activity(
         result = await coordinator.client.create_activity(baby_id, payload)
     except SproutTrackError as err:
         raise _to_error(err) from err
+    coordinator.remember_logged(baby_id, payload, result)
     if payload.get("type") == "measurement":
         coordinator.invalidate_measurements()
     # Not async_request_refresh: that waits 10 s, and a pressed button
     # should show its effect at once.
     await coordinator.async_refresh()
     return result
+
+
+async def async_delete_activity(
+    coordinator: SproutTrackCoordinator,
+    baby_id: str,
+    activity_id: str,
+    activity_type: str | None = None,
+) -> dict[str, Any]:
+    """Delete one activity, then refresh the entities right away."""
+    try:
+        result = await coordinator.client.delete_activity(baby_id, activity_id, activity_type)
+    except SproutTrackError as err:
+        if isinstance(err, SproutTrackApiError) and err.status == 404:
+            # Already gone (deleted in the app): nothing left to undo either
+            coordinator.forget_logged(baby_id, activity_id)
+        raise _to_error(err) from err
+    coordinator.forget_logged(baby_id, activity_id)
+    if (result.get("activityType") or activity_type) == "measurement":
+        coordinator.invalidate_measurements()
+    await coordinator.async_refresh()
+    return result
+
+
+async def async_undo_last(coordinator: SproutTrackCoordinator, baby_id: str) -> dict[str, Any]:
+    """Delete the last entry logged from Home Assistant, if it is recent."""
+    logged = coordinator.last_logged(baby_id)
+    if logged is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="nothing_to_undo",
+            translation_placeholders={"name": coordinator.data[baby_id].name},
+        )
+    return await async_delete_activity(
+        coordinator, baby_id, logged.activity_id, logged.activity_type
+    )
 
 
 async def async_start_sleep(
@@ -391,6 +441,20 @@ async def _log_measurement(hass: HomeAssistant, call: ServiceCall) -> ServiceRes
     }
     _copy(call, payload, {ATTR_UNIT: "unit"})
     return await async_log_activity(coordinator, baby_id, payload)
+
+
+async def _undo_last(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Delete the last entry logged from Home Assistant."""
+    coordinator, baby_id = _resolve_baby(hass, call.data.get(ATTR_DEVICE_ID))
+    return await async_undo_last(coordinator, baby_id)
+
+
+async def _delete_activity(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Delete one activity by its ID."""
+    coordinator, baby_id = _resolve_baby(hass, call.data.get(ATTR_DEVICE_ID))
+    return await async_delete_activity(
+        coordinator, baby_id, call.data[ATTR_ACTIVITY_ID], call.data.get(ATTR_ACTIVITY_TYPE)
+    )
 
 
 @callback
@@ -529,6 +593,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_LOG_BATH, partial(_log_bath, hass), LOG_BATH_SCHEMA),
         (SERVICE_LOG_MEASUREMENT, partial(_log_measurement, hass), LOG_MEASUREMENT_SCHEMA),
         (SERVICE_LOG_ACTIVITY, log_activity, LOG_ACTIVITY_SCHEMA),
+        (SERVICE_UNDO_LAST, partial(_undo_last, hass), UNDO_LAST_SCHEMA),
+        (SERVICE_DELETE_ACTIVITY, partial(_delete_activity, hass), DELETE_ACTIVITY_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN,

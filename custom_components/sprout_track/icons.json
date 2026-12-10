@@ -53,7 +53,8 @@
       "start_breastfeeding_left": { "default": "mdi:mother-nurse" },
       "start_breastfeeding_right": { "default": "mdi:mother-nurse" },
       "switch_breastfeeding_side": { "default": "mdi:swap-horizontal" },
-      "end_breastfeeding": { "default": "mdi:stop-circle-outline" }
+      "end_breastfeeding": { "default": "mdi:stop-circle-outline" },
+      "undo_last": { "default": "mdi:undo" }
     }
   },
   "services": {
@@ -64,6 +65,8 @@
     "log_medicine": { "service": "mdi:pill" },
     "log_supplement": { "service": "mdi:eyedropper" },
     "log_activity": { "service": "mdi:notebook-plus-outline" },
+    "undo_last": { "service": "mdi:undo" },
+    "delete_activity": { "service": "mdi:delete-outline" },
     "log_feed": { "service": "mdi:baby-bottle-outline" },
     "breastfeeding": { "service": "mdi:mother-nurse" },
     "log_bath": { "service": "mdi:bathtub-outline" },
