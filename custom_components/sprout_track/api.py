@@ -77,10 +77,12 @@ class SproutTrackClient:
             "Accept": "application/json",
         }
         try:
-            async with asyncio.timeout(REQUEST_TIMEOUT):
-                response = await self._session.request(
+            async with (
+                asyncio.timeout(REQUEST_TIMEOUT),
+                self._session.request(
                     method, url, headers=headers, params=params, json=json
-                )
+                ) as response,
+            ):
                 status = response.status
                 retry_after = response.headers.get("Retry-After")
                 try:

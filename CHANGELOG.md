@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Time on each side** on `binary_sensor.<baby>_breastfeeding`:
+  attributes `left_minutes` and `right_minutes` while a breastfeeding
+  timer runs (from Sprout Track's `leftDuration` / `rightDuration`).
+- README: a per-day history card for the *today* sensors (daily max).
+
+### Under the hood
+
+- The HTTP client closes every response with `async with`, also when
+  reading it fails.
+- Issue forms for bug reports (asking for the diagnostics file) and
+  feature requests; Dependabot keeps the GitHub Actions current.
+- Release workflow (`gh workflow run release.yml -f version=X.Y.Z`): checks
+  the manifest's version against the tag and takes the release notes from
+  this file (`scripts/release_notes.py`). A test checks that the
+  manifest's version has its section here.
+
 ## v0.6.1 — 2026-11-22
 
 ### Fixed

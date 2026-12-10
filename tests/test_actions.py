@@ -499,6 +499,10 @@ def test_translations_cover_everything() -> None:
         for platform, entities in strings["entity"].items():
             for name, texts in entities.items():
                 for attr, attr_texts in (texts.get("state_attributes") or {}).items():
+                    if attr not in ATTRIBUTE_OPTIONS:
+                        # A free value (minutes, a time): a name only
+                        assert set(attr_texts) == {"name"}, (platform, name, attr)
+                        continue
                     options = set(ATTRIBUTE_OPTIONS[attr].values())
                     assert set(attr_texts["state"]) == options, (platform, name, attr)
 

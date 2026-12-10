@@ -225,7 +225,9 @@
       "breastfeeding": {
         "name": "Stillen",
         "state_attributes": {
-          "side": { "name": "Seite", "state": { "left": "Links", "right": "Rechts" } }
+          "side": { "name": "Seite", "state": { "left": "Links", "right": "Rechts" } },
+          "left_minutes": { "name": "Linke Seite (min)" },
+          "right_minutes": { "name": "Rechte Seite (min)" }
         }
       },
       "pumping": {

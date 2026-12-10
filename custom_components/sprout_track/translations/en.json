@@ -173,7 +173,9 @@
       "breastfeeding": {
         "name": "Breastfeeding",
         "state_attributes": {
-          "side": { "name": "Side", "state": { "left": "Left", "right": "Right" } }
+          "side": { "name": "Side", "state": { "left": "Left", "right": "Right" } },
+          "left_minutes": { "name": "Left side (min)" },
+          "right_minutes": { "name": "Right side (min)" }
         }
       },
       "pumping": { "name": "Pumping" },

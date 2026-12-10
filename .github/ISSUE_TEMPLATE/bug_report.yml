@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the integration doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't paste API keys, names or other
+        family data: the diagnostics file below already leaves them out.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: integration
+    attributes:
+      label: Integration version
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: input
+    id: home_assistant
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: sprout_track
+    attributes:
+      label: Sprout Track version
+      description: Shown in Sprout Track's settings.
+      placeholder: "1.6.8"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        Settings → Devices & services → Sprout Track → ⋮ → Download
+        diagnostics, then drag the file here.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >
+        Lines from Settings → System → Logs that mention sprout_track. For
+        more detail, add `custom_components.sprout_track: debug` under
+        `logger:` → `logs:`.
+      render: text

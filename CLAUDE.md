@@ -75,8 +75,11 @@ owner's setup.
   linked in). Not against the live Sprout Track, and installing it in the
   owner's Home Assistant is the owner's call.
 - **Release:** bump `version` in `manifest.json`, move *Unreleased* in
-  `CHANGELOG.md` to `## vX.Y.Z — date`, merge to `main`, tag `vX.Y.Z`,
-  `gh release create vX.Y.Z --verify-tag --notes-file <that section>`.
+  `CHANGELOG.md` to `## vX.Y.Z — date`, merge to `main`, tag `vX.Y.Z`
+  and push the tag; then (only when the owner asks for a release)
+  `gh workflow run release.yml -f version=X.Y.Z`, which checks the
+  manifest's version against the tag and takes the notes from
+  `CHANGELOG.md` (`scripts/release_notes.py`).
   HACS installs from releases once one exists.
 - README and CHANGELOG follow the owner's house style; update both with
   every user-visible change.

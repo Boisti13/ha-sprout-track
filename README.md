@@ -129,7 +129,7 @@ is one feed.
 | Sleeping | a sleep is running | `sleep_type` |
 | Feed overdue | the last feed is longer ago than the baby's feed warning time | `warning_after` |
 | Diaper overdue | same for diapers | `warning_after` |
-| Breastfeeding | a breastfeeding timer is running | `side`, `paused`, `started` |
+| Breastfeeding | a breastfeeding timer is running | `side`, `paused`, `started`, `left_minutes`, `right_minutes` (time on each side so far) |
 | Pumping | a pump timer is running | |
 | *Name* dose allowed | per medicine with a minimum gap: the gap since its last dose has passed (or it wasn't given lately); turns on at that moment, without waiting for an update | `allowed_from` while off |
 
@@ -267,6 +267,22 @@ automation:
             {{ relative_time(states('sensor.emma_last_feed') | as_datetime) }} ago.
 ```
 
+Per-day history of the *today* sensors: they count up through the day and
+start again at midnight, so each day's **max** is that day's total.
+
+```yaml
+type: statistics-graph
+title: Feeds and diapers per day
+chart_type: bar
+period: day
+days_to_show: 14
+stat_types: [max]
+entities:
+  - sensor.emma_feeds_today
+  - sensor.emma_wet_diapers_today
+  - sensor.emma_dirty_diapers_today
+```
+
 ## Good to know
 
 - **Updates** come every 60 seconds (changeable under *Configure*), and at
@@ -317,6 +333,8 @@ custom_components/sprout_track/
   services.yaml  icons.json  translations/
   brand/            the integration's icon (source: assets/icon.svg)
 tests/              pytest, with recorded API answers in fixtures/
+scripts/            release_notes.py: a version's CHANGELOG section
+.github/            checks, the release workflow, issue forms
 ```
 
 ## Development
@@ -337,7 +355,8 @@ Tested with Sprout Track 1.6.8 and Home Assistant 2026.10; the GitHub
 checks also run the tests on Home Assistant 2025.8.0, the oldest version
 it supports. Work happens on
 `dev`, releases are tagged on `main`; see [CHANGELOG.md](CHANGELOG.md).
-Issues and pull requests are welcome.
+Issues and pull requests are welcome; a bug report with the diagnostics
+file helps most.
 
 ## License
 
