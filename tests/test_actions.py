@@ -635,3 +635,53 @@ async def test_delete_activity(
     with pytest.raises(ServiceValidationError) as err:
         await _call(hass, "delete_activity", {"device_id": device, "activity_id": "gone"})
     assert err.value.translation_placeholders["code"] == "ACTIVITY_NOT_FOUND"
+
+
+async def test_external_id_and_retry(
+    hass: HomeAssistant,
+    loaded: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On a server that takes one, new entries carry an externalId and survive a lost answer."""
+    from pytest_homeassistant_custom_component.test_util.aiohttp import (  # noqa: PLC0415
+        AiohttpClientMockResponse,
+    )
+
+    from custom_components.sprout_track import api  # noqa: PLC0415
+
+    monkeypatch.setattr(api, "WRITE_RETRY_DELAY", 0)
+    device = _device_id(hass, loaded, BABY_1)
+    client = loaded.runtime_data.client
+    # The sample answers are from Sprout Track 1.6, which refuses the field
+    assert not client.supports_external_id
+    await _call(hass, "log_diaper", {"device_id": device, "diaper_type": "wet"})
+    assert "externalId" not in _posts(aioclient_mock)[-1][1]
+
+    client.supports_external_id = True
+    answers = iter([TimeoutError(), None])
+
+    async def lost_once(method: str, url: Any, data: Any) -> AiohttpClientMockResponse:
+        if isinstance(error := next(answers), Exception):
+            raise error
+        return AiohttpClientMockResponse(
+            method, url, json={"success": True, "data": {"id": "d-1", "activityType": "diaper"}}
+        )
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{API}/babies/{BABY_1}/activities", side_effect=lost_once)
+    mock_api(aioclient_mock, clear=False)
+    await _call(hass, "log_diaper", {"device_id": device, "diaper_type": "wet"})
+    first, second = (body for _, body in _posts(aioclient_mock))
+    assert first["externalId"].startswith("ha-sprout-track:")
+    assert second["externalId"] == first["externalId"]
+
+    # Timer actions take none, and a lost answer is not tried again there
+    mock_api(aioclient_mock)
+    await _call(hass, "breastfeeding", {"device_id": device, "action": "start", "side": "left"})
+    assert "externalId" not in _posts(aioclient_mock)[-1][1]
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{API}/babies/{BABY_1}/activities", exc=TimeoutError)
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "end_sleep", {"device_id": device})
+    assert len(_posts(aioclient_mock)) == 1
