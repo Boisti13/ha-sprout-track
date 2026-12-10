@@ -43,9 +43,19 @@ def mock_api(
     reference: dict[str, Any] | None = None,
     activities: dict[str, dict[str, Any]] | None = None,
     created: dict[str, Any] | None = None,
+    cursor_pages: dict[tuple[str, str], dict[str, Any]] | None = None,
+    clear: bool = True,
 ) -> None:
-    """Answer every read endpoint for the two sample babies."""
-    mock.clear_requests()
+    """Answer every read endpoint for the two sample babies.
+
+    ``cursor_pages`` answers baby 1's later pages of a list, by (type, cursor).
+    ``clear=False`` keeps mocks registered before (which then win).
+    """
+    if clear:
+        mock.clear_requests()
+    # First: the mocker takes the first match, and ?type=... matches these too
+    for (kind, cursor), page in (cursor_pages or {}).items():
+        mock.get(f"{API}/babies/{BABY_1}/activities?type={kind}&cursor={cursor}", json=page)
     mock.get(f"{API}/babies", json=babies or load("babies"))
     mock.get(f"{API}/babies/{BABY_1}/status", json=status_1 or load("status"))
     mock.get(f"{API}/babies/{BABY_2}/status", json=load("status_empty"))

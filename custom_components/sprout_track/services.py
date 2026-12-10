@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from functools import partial
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_DEVICE_ID
@@ -21,7 +22,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .api import SproutTrackApiError, SproutTrackError
-from .const import ACTIVITY_TYPES, DOMAIN
+from .const import ACTIVITY_TYPES, DOMAIN, EXTERNAL_ID_PREFIX
 from .coordinator import SproutTrackConfigEntry, SproutTrackCoordinator
 
 SERVICE_LOG_DIAPER = "log_diaper"
@@ -274,6 +275,13 @@ async def async_log_activity(
     coordinator: SproutTrackCoordinator, baby_id: str, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Send one activity, then refresh the entities right away."""
+    if (
+        coordinator.client.supports_external_id
+        and payload.get("action") in (None, "log")
+        and "externalId" not in payload
+    ):
+        # Makes a retry after a lost answer safe (timer actions take none)
+        payload = {**payload, "externalId": f"{EXTERNAL_ID_PREFIX}{uuid4().hex}"}
     try:
         result = await coordinator.client.create_activity(baby_id, payload)
     except SproutTrackError as err:
