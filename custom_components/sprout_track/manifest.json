@@ -1,6 +1,7 @@
 {
   "domain": "sprout_track",
   "name": "Sprout Track",
+  "categories": ["health_wellbeing"],
   "codeowners": ["@Boisti13"],
   "config_flow": true,
   "documentation": "https://github.com/Boisti13/ha-sprout-track",

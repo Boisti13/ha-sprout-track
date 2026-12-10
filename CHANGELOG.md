@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Under the hood
+
+- `manifest.json` names the category `health_wellbeing` (Home Assistant's
+  category for sleep tracking and baby care), as the Marketplace's checks
+  ask.
+
 ## v0.7.0 — 2026-12-10
 
 ### Added
