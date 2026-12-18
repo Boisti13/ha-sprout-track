@@ -8,6 +8,11 @@
   search *Sprout Track* there, no custom repository needed. README
   install steps and badge updated.
 
+### Under the hood
+
+- GitHub checks on `actions/checkout` v7 and `actions/setup-python` v7
+  (Dependabot #2, #3); Dependabot now opens its PRs against `dev`.
+
 ## v0.7.1 — 2026-12-10
 
 ### Under the hood
