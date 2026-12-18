@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/Boisti13/ha-sprout-track?include_prereleases)](https://github.com/Boisti13/ha-sprout-track/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Validate](https://github.com/Boisti13/ha-sprout-track/actions/workflows/validate.yml/badge.svg)](https://github.com/Boisti13/ha-sprout-track/actions/workflows/validate.yml)
-[![Marketplace: custom repository](https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5.svg)](#installation)
+[![Marketplace: default](https://img.shields.io/badge/Marketplace-default-41BDF5.svg)](#installation)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.8%2B-18BCF2)
 
 A Home Assistant integration for
@@ -54,9 +54,8 @@ same way).
 | Step | Where | What |
 |---|---|---|
 | 1 | Sprout Track → Settings → Admin → Integrations | Create an API key with the scopes **read** and **write** (read alone gives sensors without buttons and actions). Copy it: it is shown once. |
-| 2 | Marketplace (or HACS) → custom repositories | Add `https://github.com/Boisti13/ha-sprout-track`, type *Integration*. |
-| 3 | Marketplace (or HACS) | Search *Sprout Track*, download, restart Home Assistant. New releases then show up as updates there. |
-| 4 | Settings → Devices & services → Add integration | Pick *Sprout Track*, enter the address (for example `http://192.168.1.50:3000`) and the key. |
+| 2 | Marketplace (or HACS) | Search *Sprout Track*, download, restart Home Assistant. New releases then show up as updates there. |
+| 3 | Settings → Devices & services → Add integration | Pick *Sprout Track*, enter the address (for example `http://192.168.1.50:3000`) and the key. |
 
 Without the Marketplace: copy `custom_components/sprout_track` into your
 `config/custom_components` folder and restart.

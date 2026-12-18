@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Listed in the Marketplace's (HACS) default catalog since 2026-12-18:
+  search *Sprout Track* there, no custom repository needed. README
+  install steps and badge updated.
+
 ## v0.7.1 — 2026-12-10
 
 ### Under the hood
