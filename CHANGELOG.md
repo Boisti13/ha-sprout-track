@@ -10,6 +10,9 @@
 
 ### Under the hood
 
+- Tests pin `habluetooth<10`: 10.0 renamed `util.recover_adapter`, which
+  pytest-homeassistant-custom-component's Bluetooth fixture still patches
+  (the weekly check on 2026-12-21 failed on it).
 - GitHub checks on `actions/checkout` v7 and `actions/setup-python` v7
   (Dependabot #2, #3); Dependabot now opens its PRs against `dev`.
 
