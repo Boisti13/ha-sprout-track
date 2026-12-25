@@ -23,7 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.sprout_track import coordinator as coordinator_module
-from custom_components.sprout_track.const import DOMAIN, DOSE_LIMIT
+from custom_components.sprout_track.const import DOMAIN, LEGACY_PAGE_LIMIT
 from custom_components.sprout_track.coordinator import (
     merge_doses,
     newest_dirty_diaper,
@@ -667,7 +667,7 @@ async def test_rare_medicine_kept_when_page_is_full(
     ibuprofen = _dose("ibu-1", "Ibuprofen", "2026-11-02T08:00:00.000Z")
     paracetamol = [
         _dose(f"para-{i}", "Paracetamol", (dt_util.utcnow() - timedelta(hours=5 + i)).isoformat())
-        for i in range(DOSE_LIMIT)
+        for i in range(LEGACY_PAGE_LIMIT)
     ]
 
     def serve(doses: list[dict]) -> None:
@@ -708,8 +708,8 @@ def test_merge_doses() -> None:
         _dose("gone", "B", "2026-11-10T01:30:00Z"),  # within the page: deleted
         _dose("ancient", "B", "2026-10-20T00:00:00Z"),  # beyond the history
     ]
-    assert [d["id"] for d in merge_doses(cached, fresh, since, 3)] == ["n0", "n1", "n2", "old"]
-    assert merge_doses(cached, fresh, since, 4) == fresh
+    assert [d["id"] for d in merge_doses(cached, fresh, since, False)] == ["n0", "n1", "n2", "old"]
+    assert merge_doses(cached, fresh, since, True) == fresh
 
 
 async def test_dose_allowed(
@@ -885,12 +885,72 @@ def test_newest_dirty_diaper() -> None:
         _diaper("b", "2026-11-11T08:00:00Z", "BOTH"),
         _diaper("d", "2026-11-10T08:00:00Z", "dirty"),
     ]
-    assert newest_dirty_diaper(old, page, since, 50)["id"] == "b"
+    assert newest_dirty_diaper(old, page, since, True)["id"] == "b"
     # None in a short page: it covers everything since `since`
-    assert newest_dirty_diaper(old, wet, since, 50) is old
-    assert newest_dirty_diaper(None, wet, since, 50) is None
+    assert newest_dirty_diaper(old, wet, since, True) is old
+    assert newest_dirty_diaper(None, wet, since, True) is None
     inside = _diaper("d-in", "2026-11-01T10:00:00Z", "DIRTY")
-    assert newest_dirty_diaper(inside, wet, since, 50) is None  # deleted in Sprout Track
+    assert newest_dirty_diaper(inside, wet, since, True) is None  # deleted in Sprout Track
     # None in a full page: it only covers back to its oldest diaper
-    assert newest_dirty_diaper(inside, wet, since, 5) is inside
-    assert newest_dirty_diaper(_diaper("x", "2026-11-12T11:30:00Z", "DIRTY"), wet, since, 5) is None
+    assert newest_dirty_diaper(inside, wet, since, False) is inside
+    assert (
+        newest_dirty_diaper(_diaper("x", "2026-11-12T11:30:00Z", "DIRTY"), wet, since, False)
+        is None
+    )
+
+
+def _cursor_page(doses: list[dict], next_cursor: str | None) -> dict:
+    """Return a page from a Sprout Track that pages its lists (with nextCursor)."""
+    return {
+        "success": True,
+        "data": {
+            "activities": doses,
+            "count": len(doses),
+            "hasMore": next_cursor is not None,
+            "nextCursor": next_cursor,
+        },
+    }
+
+
+async def test_paged_lists(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A server that pages is followed to the end; what it says is all is all."""
+    freezer.move_to("2026-11-12T18:00:00+00:00")
+    reference = load("reference")
+    reference["data"]["medicines"].append(
+        {"id": "med-0003", "name": "Ibuprofen", "typicalDoseSize": 2, "unitAbbr": "ML"}
+    )
+    newer = _dose("para-1", "Paracetamol", "2026-11-12T10:00:00.000Z")
+    older = _dose("ibu-1", "Ibuprofen", "2026-11-02T08:00:00.000Z")
+
+    def serve(first: dict, rest: dict | None = None) -> None:
+        mock_api(
+            aioclient_mock,
+            reference=reference,
+            activities={"medicine": first},
+            cursor_pages={("medicine", "c2"): rest} if rest else None,
+        )
+
+    serve(_cursor_page([newer], "c2"), _cursor_page([older], None))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _state(hass, "sensor.emma_ibuprofen_last_given") == "2026-11-02T08:00:00+00:00"
+    assert _state(hass, "sensor.emma_paracetamol_last_given") == "2026-11-12T10:00:00+00:00"
+    cursors = [
+        url.query.get("cursor")
+        for method, url, *_ in aioclient_mock.mock_calls
+        if method == "GET" and url.query.get("type") == "medicine" and BABY_1 in str(url)
+    ]
+    assert cursors == [None, "c2"]
+    assert entry.runtime_data.client.supports_external_id
+
+    # One page that says it is all: the Ibuprofen dose was deleted (not kept
+    # as it would be from a full page of a server that doesn't page)
+    serve(_cursor_page([newer], None))
+    freezer.tick(timedelta(minutes=16))
+    await _poll(hass)
+    assert _state(hass, "sensor.emma_ibuprofen_last_given") == STATE_UNKNOWN

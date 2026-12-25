@@ -8,6 +8,12 @@ DOMAIN = "sprout_track"
 
 API_PATH = "/api/hooks/v1"
 REQUEST_TIMEOUT = 15
+# A new entry sent with an externalId is tried once more if the answer got
+# lost (timeout, connection dropped): the server then knows the ID and
+# doesn't log it twice. Never without one.
+WRITE_RETRIES = 1
+WRITE_RETRY_DELAY = 2.0  # seconds
+EXTERNAL_ID_PREFIX = "ha-sprout-track:"
 
 CONF_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SCAN_INTERVAL = 60
@@ -24,21 +30,24 @@ MEASUREMENT_INTERVAL = timedelta(minutes=15)
 # deletions); the list of medicines with the measurements too.
 DOSE_KINDS = ("medicine", "supplement")
 DOSE_HISTORY = timedelta(days=30)
+# Activity lists: newer Sprout Track pages through them (up to 200 per page,
+# with nextCursor); 1.6.x sends at most 50 of a type and no cursor, so a
+# full page of 50 there means older entries were cut off.
+PAGE_LIMIT = 200
+LEGACY_PAGE_LIMIT = 50
+MAX_PAGES = 3  # per list and update, to stay within the API's read limit
 # Released Sprout Track doesn't send minimum gaps between doses yet
 DOSE_GAP_ISSUE_URL = "https://github.com/Oak-and-Sprout/sprout-track/issues/298"
-DOSE_LIMIT = 50  # the API's maximum
 # A full page of doses means older ones were cut off; those are kept from
 # earlier fetches (and saved across restarts) instead of being forgotten.
 DOSE_STORE_VERSION = 1
 DOSE_STORE_DELAY = 10  # seconds to gather changes before writing the file
 FEED_HISTORY = timedelta(hours=24)  # covers today and the last 24 hours
-FEED_LIMIT = 50
 # Last dirty diaper: the status only names the last diaper of any kind, so
 # the diapers are fetched (when the status shows a new one, and with the
 # measurements) and the newest dirty one is picked out. One that is older
 # than everything fetched is kept from before (and saved across restarts).
 DIAPER_HISTORY = timedelta(days=30)
-DIAPER_LIMIT = 50
 DIRTY_DIAPER_TYPES = ("DIRTY", "BOTH")
 
 # A baby or medicine Sprout Track stops listing keeps its device and

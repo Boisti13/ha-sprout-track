@@ -6,12 +6,13 @@ Kept free of Home Assistant imports so it can be tested and reused alone.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
 import aiohttp
 
-from .const import API_PATH, REQUEST_TIMEOUT
+from .const import API_PATH, REQUEST_TIMEOUT, WRITE_RETRIES, WRITE_RETRY_DELAY
 
 
 class SproutTrackError(Exception):
@@ -46,6 +47,18 @@ class SproutTrackRateLimitError(SproutTrackApiError):
         self.retry_after = retry_after
 
 
+@dataclass(frozen=True)
+class ActivityPage:
+    """One page of an activity list."""
+
+    activities: list[dict[str, Any]]
+    # Whether the server pages at all (sends nextCursor); Sprout Track 1.6
+    # doesn't, and its hasMore is always false
+    paged: bool
+    has_more: bool
+    next_cursor: str | None
+
+
 def normalize_url(url: str) -> str:
     """Return the server's base URL without a trailing slash or API path."""
     url = url.strip().rstrip("/")
@@ -62,6 +75,11 @@ class SproutTrackClient:
         self._session = session
         self.base_url = normalize_url(base_url)
         self._api_key = api_key.strip()
+        # Newer Sprout Track takes an externalId with each new entry and
+        # pages its activity lists; both came in the same release, and
+        # older ones reject the field (INVALID_FIELD). Learned from the
+        # first activity list.
+        self.supports_external_id = False
 
     async def _request(
         self,
@@ -144,18 +162,52 @@ class SproutTrackClient:
         return data or {}
 
     async def get_activities(
-        self, baby_id: str, activity_type: str, since: str, limit: int
-    ) -> list[dict[str, Any]]:
-        """Return a baby's activities of one type since a time, newest first."""
+        self,
+        baby_id: str,
+        activity_type: str,
+        since: str,
+        limit: int,
+        cursor: str | None = None,
+    ) -> ActivityPage:
+        """Return a page of a baby's activities of one type since a time, newest first."""
         params = {"type": activity_type, "since": since, "limit": str(limit)}
+        if cursor:
+            params["cursor"] = cursor
         data, _ = await self._request("GET", f"/babies/{baby_id}/activities", params=params)
-        activities = (data or {}).get("activities") or []
-        return [a for a in activities if isinstance(a, dict) and a.get("time")]
+        data = data or {}
+        activities = data.get("activities") or []
+        paged = "nextCursor" in data
+        if paged:
+            self.supports_external_id = True
+        next_cursor = data.get("nextCursor")
+        return ActivityPage(
+            activities=[a for a in activities if isinstance(a, dict) and a.get("time")],
+            paged=paged,
+            has_more=bool(data.get("hasMore")) and paged,
+            next_cursor=str(next_cursor) if next_cursor else None,
+        )
 
     async def create_activity(self, baby_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-        """Log an activity; return what the API created."""
-        data, _ = await self._request("POST", f"/babies/{baby_id}/activities", json=payload)
-        return data or {}
+        """Log an activity; return what the API created.
+
+        With an externalId the request is safe to repeat, so a lost answer
+        (or the same ID still being saved) is retried; without one never,
+        as the entry may have been saved.
+        """
+        retries = WRITE_RETRIES if "externalId" in payload else 0
+        attempt = 0
+        while True:
+            try:
+                data, _ = await self._request("POST", f"/babies/{baby_id}/activities", json=payload)
+                return data or {}
+            except SproutTrackConnectionError:
+                if attempt >= retries:
+                    raise
+            except SproutTrackApiError as err:
+                if err.code != "EXTERNAL_ID_IN_PROGRESS" or attempt >= retries:
+                    raise
+            attempt += 1
+            await asyncio.sleep(WRITE_RETRY_DELAY)
 
     async def delete_activity(
         self, baby_id: str, activity_id: str, activity_type: str | None = None
