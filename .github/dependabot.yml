@@ -3,5 +3,7 @@ updates:
   # Keep the versions of the actions in .github/workflows current
   - package-ecosystem: github-actions
     directory: /
+    # Work goes to dev; main only changes at a release
+    target-branch: dev
     schedule:
       interval: monthly

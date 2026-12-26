@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.7.2 — 2026-12-26
+
+### Changed
+
+- Listed in the Marketplace's (HACS) default catalog since 2026-12-18:
+  search *Sprout Track* there, no custom repository needed. README
+  install steps and badge updated.
+
+### Under the hood
+
+- Tests pin `habluetooth<10`: 10.0 renamed `util.recover_adapter`, which
+  pytest-homeassistant-custom-component's Bluetooth fixture still patches
+  (the weekly check on 2026-12-21 failed on it).
+- GitHub checks on `actions/checkout` v7 and `actions/setup-python` v7
+  (Dependabot #2, #3); Dependabot now opens its PRs against `dev`.
+
 ## v0.7.1 — 2026-12-10
 
 ### Under the hood
