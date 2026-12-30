@@ -308,11 +308,10 @@ entities:
 - **Measurements**, the list of medicines, all doses and the diaper list are fetched every
   15 minutes (so edits and deletions in Sprout Track show up).
 - **Next dose** and **dose allowed** need a Sprout Track whose hooks API
-  sends each medicine's minimum time between doses (`doseMinTime`).
-  Released versions don't yet
-  ([Oak-and-Sprout/sprout-track#298](https://github.com/Oak-and-Sprout/sprout-track/issues/298));
-  until then only *last given* appears, and *Settings → Repairs* says so.
-  The notice goes away by itself once the server sends the field.
+  sends each medicine's minimum time between doses (`doseMinTime`):
+  Sprout Track 1.6.9 or newer. On older servers only *last given*
+  appears, and *Settings → Repairs* says so; the notice goes away by
+  itself after the server is updated.
 - **Undo** remembers the last entry per baby only while Home Assistant
   runs; after a restart there is nothing to undo.
 - **Removing a baby:** a baby Sprout Track no longer lists (made

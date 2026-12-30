@@ -527,9 +527,9 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
     def _check_dose_gap_support(self) -> None:
         """Explain in Repairs why *next dose* is missing, when the server can't send it.
 
-        Sprout Track's released hooks API leaves out each medicine's minimum
-        time between doses (Oak-and-Sprout/sprout-track#298); a server that
-        sends it has the field on every medicine, empty or not.
+        Sprout Track before 1.6.9 leaves out each medicine's minimum time
+        between doses; 1.6.9 and newer have the field on every medicine,
+        null when it has none.
         """
         items = [
             item

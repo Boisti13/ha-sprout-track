@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- README and the Repairs notice about missing times between doses name
+  Sprout Track 1.6.9 as the version that sends them (its *Learn more*
+  link goes to that release) instead of saying no release does yet.
+
 ## v0.8.0 — 2026-12-30
 
 ### Changed
