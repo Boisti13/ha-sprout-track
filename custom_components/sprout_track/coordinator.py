@@ -28,18 +28,18 @@ from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DIAPER_HISTORY,
-    DIAPER_LIMIT,
     DIRTY_DIAPER_TYPES,
     DOMAIN,
     DOSE_GAP_ISSUE_URL,
     DOSE_HISTORY,
     DOSE_KINDS,
-    DOSE_LIMIT,
     DOSE_STORE_DELAY,
     DOSE_STORE_VERSION,
     FEED_HISTORY,
-    FEED_LIMIT,
+    LEGACY_PAGE_LIMIT,
+    MAX_PAGES,
     MEASUREMENT_INTERVAL,
+    PAGE_LIMIT,
     REMOVE_AFTER,
     UNDO_WINDOW,
 )
@@ -157,17 +157,16 @@ def merge_doses(
     cached: list[dict[str, Any]],
     fresh: list[dict[str, Any]],
     since: datetime,
-    limit: int,
+    complete: bool,
 ) -> list[dict[str, Any]]:
-    """Combine a fresh page of doses with the ones known from before.
+    """Combine freshly fetched doses with the ones known from before.
 
-    A page shorter than the limit holds every dose since ``since``: it
-    replaces what was known (doses deleted in Sprout Track go away too). A
-    full page was cut off; the doses older than its oldest one are then
-    taken from before, so a medicine given rarely keeps its last dose while
-    another one is given often.
+    A complete list holds every dose since ``since``: it replaces what was
+    known (doses deleted in Sprout Track go away too). One that was cut off
+    gets the doses older than its oldest one from before, so a medicine
+    given rarely keeps its last dose while another one is given often.
     """
-    if len(fresh) < limit:
+    if complete:
         return fresh
     times = [t for dose in fresh if (t := dt_util.parse_datetime(str(dose.get("time"))))]
     if not times:
@@ -188,13 +187,13 @@ def newest_dirty_diaper(
     cached: dict[str, Any] | None,
     fresh: list[dict[str, Any]],
     since: datetime,
-    limit: int,
+    complete: bool,
 ) -> dict[str, Any] | None:
     """Return the newest dirty (or wet and dirty) diaper.
 
-    Taken from a fresh page of diapers; if it has none, the one known from
-    before is kept as long as it is older than everything the page covers
-    (since ``since``, or since the page's oldest diaper when it is full).
+    Taken from freshly fetched diapers; if they hold none, the one known
+    from before is kept as long as it is older than everything they cover
+    (since ``since``, or since the oldest one fetched when cut off).
     A known one inside that range was deleted or changed in Sprout Track.
     """
     dirty = [
@@ -208,7 +207,7 @@ def newest_dirty_diaper(
     if not cached:
         return None
     covered_from = since
-    if len(fresh) >= limit:
+    if not complete:
         times = [t for d in fresh if (t := dt_util.parse_datetime(str(d.get("time"))))]
         if times:
             covered_from = min(times)
@@ -373,6 +372,28 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
         self._sync_device_names(data)
         return data
 
+    async def _fetch_activities(
+        self, baby_id: str, kind: str, since: str
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Fetch a baby's activities of one kind since a time.
+
+        Returns them and whether that is all of them. A server that pages
+        is followed for up to MAX_PAGES; one that doesn't (Sprout Track 1.6)
+        sends at most LEGACY_PAGE_LIMIT, so a full page there was cut off.
+        """
+        page = await self.client.get_activities(baby_id, kind, since, PAGE_LIMIT)
+        if not page.paged:
+            return page.activities, len(page.activities) < LEGACY_PAGE_LIMIT
+        activities = list(page.activities)
+        for _ in range(MAX_PAGES - 1):
+            if not (page.has_more and page.next_cursor):
+                break
+            page = await self.client.get_activities(
+                baby_id, kind, since, PAGE_LIMIT, page.next_cursor
+            )
+            activities.extend(page.activities)
+        return activities, not page.has_more
+
     def _sync_device_names(self, data: dict[str, BabyData]) -> None:
         """Rename a baby's device when the baby is renamed in Sprout Track.
 
@@ -414,16 +435,13 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
                     wanted.append((baby_id, kind, mark))
         if wanted:
             results = await asyncio.gather(
-                *(
-                    self.client.get_activities(baby_id, kind, since, DOSE_LIMIT)
-                    for baby_id, kind, _ in wanted
-                )
+                *(self._fetch_activities(baby_id, kind, since) for baby_id, kind, _ in wanted)
             )
             since_time = now - DOSE_HISTORY
-            for (baby_id, kind, mark), doses in zip(wanted, results, strict=True):
+            for (baby_id, kind, mark), (doses, complete) in zip(wanted, results, strict=True):
                 key = (baby_id, kind)
                 self._doses[key] = merge_doses(
-                    self._doses.get(key, []), doses, since_time, DOSE_LIMIT
+                    self._doses.get(key, []), doses, since_time, complete
                 )
                 self._dose_marks[key] = mark
         # A baby that is only missing for now keeps its doses
@@ -454,12 +472,9 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
                 wanted.append((baby_id, mark))
         if wanted:
             results = await asyncio.gather(
-                *(
-                    self.client.get_activities(baby_id, "feed", since, FEED_LIMIT)
-                    for baby_id, _ in wanted
-                )
+                *(self._fetch_activities(baby_id, "feed", since) for baby_id, _ in wanted)
             )
-            for (baby_id, mark), feeds in zip(wanted, results, strict=True):
+            for (baby_id, mark), (feeds, _) in zip(wanted, results, strict=True):
                 self._feeds[baby_id] = feeds
                 self._feed_marks[baby_id] = mark
         for baby_id in [baby_id for baby_id in self._feeds if baby_id not in ids]:
@@ -486,14 +501,11 @@ class SproutTrackCoordinator(DataUpdateCoordinator[dict[str, BabyData]]):
         changed = False
         if wanted:
             results = await asyncio.gather(
-                *(
-                    self.client.get_activities(baby_id, "diaper", since, DIAPER_LIMIT)
-                    for baby_id, _ in wanted
-                )
+                *(self._fetch_activities(baby_id, "diaper", since) for baby_id, _ in wanted)
             )
-            for (baby_id, mark), diapers in zip(wanted, results, strict=True):
+            for (baby_id, mark), (diapers, complete) in zip(wanted, results, strict=True):
                 dirty = newest_dirty_diaper(
-                    self._dirty_diapers.get(baby_id), diapers, since_time, DIAPER_LIMIT
+                    self._dirty_diapers.get(baby_id), diapers, since_time, complete
                 )
                 if dirty != self._dirty_diapers.get(baby_id):
                     changed = True
