@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Activity lists are paged** on Sprout Track versions that page them
+  (1.6.9 and later): doses, diapers and feeds are read through
+  `nextCursor` (200 per page, up to 3 pages), so a list the server says
+  is complete is taken as complete. 1.6.8 and older work as before.
+- **Safe retry for new entries** on those versions: each entry logged from
+  Home Assistant carries an `externalId` (`ha-sprout-track:<random>`), and
+  a lost answer (timeout, dropped connection, `EXTERNAL_ID_IN_PROGRESS`)
+  is retried once, so a press can't log twice. Never sent to 1.6.8 and older (they
+  reject unknown fields) and never on timer actions.
+  Tried against Sprout Track 1.6.9.
+
 ## v0.7.2 — 2026-12-26
 
 ### Changed
@@ -42,15 +57,6 @@
 
 ### Changed
 
-- **Activity lists are paged** on Sprout Track versions that page them
-  (newer than 1.6.8): doses, diapers and feeds are read through
-  `nextCursor` (200 per page, up to 3 pages), so a list the server says
-  is complete is taken as complete. Sprout Track 1.6 works as before.
-- **Safe retry for new entries** on those versions: each entry logged from
-  Home Assistant carries an `externalId` (`ha-sprout-track:<random>`), and
-  a lost answer (timeout, dropped connection, `EXTERNAL_ID_IN_PROGRESS`)
-  is retried once, so a press can't log twice. Never sent to 1.6 (it
-  rejects unknown fields) and never on timer actions.
 - Installation now names Home Assistant's built-in Marketplace (HACS on
   versions before 2026.11).
 

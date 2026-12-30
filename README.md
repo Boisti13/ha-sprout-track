@@ -322,15 +322,15 @@ entities:
   being updated; a baby back within the day carries on as before. To
   remove it at once, delete the device by hand (*Delete* on its device
   page, offered while the baby is missing).
-- **Many doses:** Sprout Track 1.6 returns at most 50 doses of a kind at
+- **Many doses:** Sprout Track 1.6.8 and older return at most 50 doses of a kind at
   a time. When a month holds more, the older doses are kept from earlier
   updates (and saved across restarts), so a medicine given rarely keeps
-  its *last given* while another is given often. Newer versions page
+  its *last given* while another is given often. From 1.6.9 Sprout Track pages
   through their lists; then up to 600 per kind are fetched.
-- **Lost answers:** on Sprout Track versions newer than 1.6.8, every
+- **Lost answers:** from Sprout Track 1.6.9 on, every
   entry logged from Home Assistant carries its own ID, so when the answer
   gets lost (a timeout) it is sent once more without being logged twice.
-  1.6 refuses that ID, so there a timeout is reported and nothing is
+  1.6.8 and older refuse that ID, so there a timeout is reported and nothing is
   repeated. Timer actions (start/end sleep, breastfeeding) are never
   repeated.
 - **Renaming:** a baby renamed in Sprout Track renames its device (and
@@ -371,7 +371,7 @@ uv pip install --python ~/.venvs/sprout-track-ha-min/bin/python -r requirements_
 ~/.venvs/sprout-track-ha-min/bin/python -m pytest -q
 ```
 
-Tested with Sprout Track 1.6.8 and Home Assistant 2026.10; the GitHub
+Tested with Sprout Track 1.6.8 and 1.6.9 and Home Assistant 2026.10; the GitHub
 checks also run the tests on Home Assistant 2025.8.0, the oldest version
 it supports. Work happens on
 `dev`, releases are tagged on `main`; see [CHANGELOG.md](CHANGELOG.md).
